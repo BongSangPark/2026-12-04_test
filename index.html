@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG 기반 LLM 서비스 업무 개발 절차 가이드</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #2563eb;
+    --primary-soft: #dbeafe;
+    --ok: #16a34a;
+    --border: #e5e7eb;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", "맑은 고딕", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  header {
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #fff;
+    padding: 40px 24px 32px;
+  }
+  header h1 { margin: 0 0 8px; font-size: 28px; }
+  header p { margin: 0; opacity: .9; }
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  nav a {
+    display: inline-block;
+    padding: 12px 16px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+    border-bottom: 2px solid transparent;
+  }
+  nav a:hover, nav a.active { color: var(--primary); border-bottom-color: var(--primary); }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 80px; }
+  section { margin-bottom: 40px; scroll-margin-top: 60px; }
+  h2 { font-size: 22px; margin: 0 0 16px; border-left: 4px solid var(--primary); padding-left: 12px; }
+  h3 { font-size: 17px; margin: 0 0 8px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .pipeline {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+  }
+  .pipeline .node {
+    background: var(--primary-soft); color: #1e3a8a; font-weight: 600;
+    padding: 10px 14px; border-radius: 8px; font-size: 14px;
+  }
+  .pipeline .arrow { color: var(--muted); font-size: 18px; }
+  .phase-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--primary); color: #fff; font-size: 14px; font-weight: 700;
+    margin-right: 8px; flex-shrink: 0;
+  }
+  .phase-head { display: flex; align-items: center; margin-bottom: 10px; }
+  ul { margin: 6px 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  .tag {
+    display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
+    background: #f3f4f6; color: var(--muted); margin: 2px 4px 2px 0;
+  }
+  .tip { background: #fffbeb; border-left: 4px solid var(--warn); padding: 12px 14px; border-radius: 8px; font-size: 14px; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+  th, td { border: 1px solid var(--border); padding: 10px; text-align: left; vertical-align: top; }
+  th { background: #f9fafb; }
+  /* Checklist */
+  .progress-wrap { background: #e5e7eb; border-radius: 999px; height: 10px; overflow: hidden; margin: 8px 0 16px; }
+  .progress-bar { height: 100%; width: 0%; background: var(--ok); transition: width .3s; }
+  .progress-text { font-size: 14px; color: var(--muted); }
+  .check-group { margin-bottom: 18px; }
+  .check-item {
+    display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed var(--border);
+  }
+  .check-item input { margin-top: 5px; transform: scale(1.1); }
+  .check-item.done label { color: var(--muted); text-decoration: line-through; }
+  .btn {
+    background: var(--primary); color: #fff; border: none; padding: 8px 14px; border-radius: 8px;
+    cursor: pointer; font-size: 14px;
+  }
+  .btn.secondary { background: #e5e7eb; color: var(--text); }
+  .btn:hover { opacity: .9; }
+  /* Simulator */
+  textarea, input[type="number"] {
+    width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px;
+  }
+  input[type="number"] { width: 140px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 12px; }
+  .chunk {
+    background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px; margin-top: 8px; font-size: 13px; white-space: pre-wrap;
+  }
+  .chunk .meta { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .eval-result { font-size: 14px; margin-top: 10px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>RAG 기반 LLM 서비스 업무 개발 절차 가이드</h1>
+  <p>요구사항 정의부터 평가·운영까지, 업무 단위로 따라 할 수 있는 개발 절차와 방법을 정리했습니다.</p>
+</header>
+
+<nav id="topnav">
+  <a href="#overview">개요</a>
+  <a href="#phases">개발 절차</a>
+  <a href="#design">설계 체크포인트</a>
+  <a href="#chunk">청킹 실습</a>
+  <a href="#eval">평가 지표</a>
+  <a href="#checklist">진행 체크리스트</a>
+</nav>
+
+<main>
+
+<!-- 1. Overview -->
+<section id="overview">
+  <h2>1. RAG 개요</h2>
+  <div class="card">
+    <p>RAG(Retrieval-Augmented Generation)는 LLM이 답변을 생성하기 전에 <strong>사내 문서·DB 등 외부 지식을 검색(Retrieval)</strong>하여 근거로 제공하는 방식입니다. 모델을 재학습하지 않고도 최신·사내 정보를 반영할 수 있어 업무 서비스에 널리 쓰입니다.</p>
+    <div class="pipeline" style="margin-top:16px">
+      <div class="node">문서 수집</div><span class="arrow">→</span>
+      <div class="node">전처리·청킹</div><span class="arrow">→</span>
+      <div class="node">임베딩·색인</div><span class="arrow">→</span>
+      <div class="node">질의 검색</div><span class="arrow">→</span>
+      <div class="node">프롬프트 구성</div><span class="arrow">→</span>
+      <div class="node">LLM 답변 생성</div><span class="arrow">→</span>
+      <div class="node">평가·피드백</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>RAG가 적합한 경우</h3>
+      <ul>
+        <li>사내 규정·매뉴얼·FAQ 기반 질의응답</li>
+        <li>자주 바뀌는 문서를 반영해야 할 때</li>
+        <li>답변의 출처(근거)를 제시해야 할 때</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>주의가 필요한 경우</h3>
+      <ul>
+        <li>문서 품질이 낮거나 정리되지 않은 경우</li>
+        <li>단순 계산·추론만 필요한 경우 (RAG 불필요)</li>
+        <li>실시간 외부 데이터 조회가 주 목적인 경우</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Phases -->
+<section id="phases">
+  <h2>2. 단계별 개발 절차</h2>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">1</span><h3>요구사항 정의 및 범위 설정</h3></div>
+    <ul>
+      <li>해결할 업무 질문 유형 정의 (예: 규정 조회, 민원 응대 초안, 기술 문서 검색)</li>
+      <li>대상 사용자, 허용 응답 시간, 정확도 목표, 보안 등급 확정</li>
+      <li>“모르는 질문에는 모른다고 답한다” 같은 <strong>답변 정책</strong> 명시</li>
+    </ul>
+    <span class="tag">산출물: 요구사항서, 질문 유형 목록</span>
+    <span class="tag">KPI 예: 정답률 90%↑, 응답 5초 이내</span>
+  </div>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">2</span><h3>데이터 수집 및 품질 점검</h3></div>
+    <ul>
+      <li>문서 출처 식별 (사내 위키, PDF, 엑셀, 웹, DB 등) 및 접근 권한 확인</li>
+      <li>최신 버전 여부, 중복·폐기 문서 여부 점검</li>
+      <li>개인정보·기밀 정보 마스킹 또는 제외 처리</li>
+    </ul>
+    <span class="tag">산출물: 문서 목록표, 데이터 정책서</span>
+  </div>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">3</span><h3>전처리 및 청킹(Chunking)</h3></div>
+    <ul>
+      <li>텍스트 추출 (PDF·표·이미지 OCR 포함), 헤더·푸터·불필요 기호 제거</li>
+      <li>문서 구조(제목·조항) 기준 분할을 우선, 고정 길이 분할은 보조로 사용</li>
+      <li>청크마다 <strong>메타데이터</strong>(문서명, 섹션, 날짜, 부서, 권한) 부여</li>
+    </ul>
+    <div class="tip">청크가 너무 작으면 문맥이 끊기고, 너무 크면 검색 정밀도가 떨어집니다. 보통 300~800 토큰에서 시작해 평가로 조정합니다.</div>
+  </div>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">4</span><h3>임베딩 및 벡터 색인</h3></div>
+    <ul>
+      <li>임베딩 모델 선정 (한국어 성능, 차원 수, 비용, 사내 배포 가능 여부 고려)</li>
+      <li>벡터 DB 선정 (FAISS, Chroma, pgvector, Elasticsearch 등) 및 인덱스 구성</li>
+      <li>하이브리드 검색(키워드 BM25 + 벡터)을 기본 설계에 포함하면 고유명사·코드명 검색 정확도가 올라갑니다.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">5</span><h3>검색(Retrieval) 설계 및 튜닝</h3></div>
+    <ul>
+      <li>Top-k 값, 유사도 임계값, 메타데이터 필터(부서·기간·권한) 설정</li>
+      <li>리랭커(Reranker) 도입 여부 검토 — 상위 결과 정밀도 향상</li>
+      <li>질의 재작성(Query Rewriting), 다중 질의 확장 등 기법 적용 검토</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">6</span><h3>프롬프트 및 생성 설계</h3></div>
+    <ul>
+      <li>시스템 프롬프트: 역할, 답변 형식, <strong>근거 없는 내용 금지</strong> 규칙</li>
+      <li>컨텍스트 삽입 형식 표준화 (문서명·섹션·본문을 구분자로 명확히 분리)</li>
+      <li>출처 인용 형식 강제 (예: [문서명 p.3]) 및 답변 길이·톤 지정</li>
+      <li>보안: 프롬프트 인젝션 방어 — 문서 내 지시문을 명령으로 따르지 않도록 규칙 명시</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">7</span><h3>API·백엔드 및 UI 구현</h3></div>
+    <ul>
+      <li>질의 → 검색 → 생성 흐름을 API로 분리 (재사용·테스트 용이)</li>
+      <li>사용자 권한에 따른 검색 범위 제한 (문서 접근권한 필터는 검색 단계에서 적용)</li>
+      <li>답변과 함께 참조 문서·원문 링크를 노출하고, 사용자 피드백(좋아요/오류 신고) 수집</li>
+      <li>로그 저장: 질문, 검색 결과, 답변, 응답 시간 (개선 데이터로 활용)</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">8</span><h3>평가 및 테스트</h3></div>
+    <ul>
+      <li>정답 데이터셋 구축 (질문 · 기대 근거 문서 · 기대 답변, 최소 100건 이상 권장)</li>
+      <li>검색 품질과 생성 품질을 <strong>분리해서</strong> 측정 (아래 평가 지표 참고)</li>
+      <li>변경 사항마다 회귀 테스트(Regression Test) 자동 실행</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="phase-head"><span class="phase-num">9</span><h3>배포, 모니터링 및 지속 개선</h3></div>
+    <ul>
+      <li>파일럿 사용자 대상 단계적 배포 → 전사 확대</li>
+      <li>모니터링 지표: 응답 시간, 토큰 비용, 무응답률, 피드백 부정 비율</li>
+      <li>문서 갱신 주기와 재색인(Re-indexing) 자동화 파이프라인 구성</li>
+      <li>오답 로그를 주기적으로 검토하여 청킹·프롬프트·검색 설정을 반복 개선</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 3. Design checkpoints -->
+<section id="design">
+  <h2>3. 핵심 설계 체크포인트</h2>
+  <table>
+    <thead>
+      <tr><th>항목</th><th>권장 선택 (출발점)</th><th>조정 기준</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>청크 크기</td><td>300~800 토큰, 구조 기반 분할</td><td>검색 재현율이 낮으면 작게, 문맥 단절이 많으면 크게</td></tr>
+      <tr><td>청크 겹침(Overlap)</td><td>10~15%</td><td>문장 단위 단절이 잦으면 증가</td></tr>
+      <tr><td>검색 개수 Top-k</td><td>5~10</td><td>컨텍스트 길이 한도와 비용을 고려해 조정</td></tr>
+      <tr><td>검색 방식</td><td>하이브리드(BM25 + 벡터)</td><td>고유명사·약어가 많으면 키워드 비중 상향</td></tr>
+      <tr><td>리랭커</td><td>초기에는 생략 가능</td><td>상위 결과에 정답이 있으나 순위가 낮을 때 도입</td></tr>
+      <tr><td>생성 온도(Temperature)</td><td>0~0.3</td><td>사실 기반 업무 답변은 낮게 유지</td></tr>
+      <tr><td>모델 선택</td><td>성능·비용·보안 요건에 따라 선택</td><td>사내 데이터 외부 전송 불가 시 온프레미스 모델 검토</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 4. Chunking practice -->
+<section id="chunk">
+  <h2>4. 청킹 실습 (브라우저에서 바로 체험)</h2>
+  <div class="card">
+    <p class="progress-text">문서를 붙여 넣고 청크 크기·겹침 값을 바꾸면 분할 결과를 확인할 수 있습니다. 실제 파이프라인 설계 전에 감을 잡는 용도입니다.</p>
+    <div class="row">
+      <div style="flex:1; min-width:260px">
+        <h3>문서 텍스트</h3>
+        <textarea id="sourceText" rows="6" placeholder="예: 제1조 목적 ... 제2조 정의 ...">제1조(목적) 이 규정은 회사의 문서 관리 절차를 정하는 것을 목적으로 한다.
+제2조(정의) 이 규정에서 사용하는 용어의 뜻은 다음과 같다. 1. 문서란 업무상 작성되거나 접수된 모든 기록을 말한다. 2. 대외비란 외부 유출 시 업무에 지장을 줄 수 있는 문서를 말한다.
+제3조(적용 범위) 이 규정은 전 임직원이 작성·보관·폐기하는 모든 문서에 적용한다.</textarea>
+      </div>
+    </div>
+    <div class="row">
+      <div><h3>청크 크기(글자 수)</h3><input type="number" id="chunkSize" value="80" min="20"></div>
+      <div><h3>겹침(글자 수)</h3><input type="number" id="overlap" value="15" min="0"></div>
+      <button class="btn" id="runChunk">청킹 실행</button>
+    </div>
+    <div id="chunkResult"></div>
+  </div>
+</section>
+
+<!-- 5. Evaluation -->
+<section id="eval">
+  <h2>5. 평가 지표</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>검색 품질 (Retrieval)</h3>
+      <ul>
+        <li><strong>Recall@k</strong>: 상위 k개 결과에 정답 근거가 포함된 비율</li>
+        <li><strong>MRR</strong>: 정답 근거가 처음 등장하는 순위의 역수 평균</li>
+        <li><strong>Precision@k</strong>: 상위 k개 중 실제 관련 문서 비율</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>생성 품질 (Generation)</h3>
+      <ul>
+        <li><strong>정답성(Correctness)</strong>: 기대 답변과 의미가 일치하는지</li>
+        <li><strong>근거 충실도(Faithfulness)</strong>: 답변이 검색 문맥에서만 도출되었는지</li>
+        <li><strong>인용 정확도</strong>: 제시한 출처가 실제 답변 내용을 담고 있는지</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>운영 지표</h3>
+      <ul>
+        <li>평균·P95 응답 시간</li>
+        <li>질문당 토큰 비용</li>
+        <li>사용자 피드백 긍정 비율, 무응답(“모르겠다”) 비율</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tip">평가 시 LLM을 판사(LLM-as-a-Judge)로 쓸 수 있지만, 사람이 검수한 샘플로 판사 결과와 일치율을 먼저 확인하세요.</div>
+</section>
+
+<!-- 6. Checklist -->
+<section id="checklist">
+  <h2>6. 진행 체크리스트</h2>
+  <div class="card">
+    <div class="progress-text" id="progressText">0 / 0 완료</div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    <div style="display:flex; gap:8px; margin-bottom:12px">
+      <button class="btn secondary" id="resetBtn">전체 초기화</button>
+      <span class="progress-text">체크 상태는 이 브라우저에 자동 저장됩니다.</span>
+    </div>
+    <div id="checklist"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>RAG 기반 LLM 서비스 업무 개발 절차 가이드 · 프로젝트 상황에 맞게 단계와 기준을 조정하세요.</footer>
+
+<script>
+  // ---------- Checklist ----------
+  const CHECKLIST = [
+    { group: "1. 요구사항", items: [
+      "업무 질문 유형 목록 작성",
+      "정확도·응답 시간 KPI 확정",
+      "답변 정책(모르면 모른다고 답변 등) 정의"
+    ]},
+    { group: "2. 데이터", items: [
+      "문서 출처와 접근 권한 확인",
+      "최신 버전·중복 문서 정리",
+      "개인정보·기밀 마스킹 처리"
+    ]},
+    { group: "3. 전처리·청킹", items: [
+      "텍스트 추출 및 노이즈 제거",
+      "구조 기반 청킹 적용",
+      "청크별 메타데이터 부여"
+    ]},
+    { group: "4. 임베딩·검색", items: [
+      "임베딩 모델 선정",
+      "벡터 DB 선정 및 색인 구성",
+      "하이브리드 검색 및 Top-k 설정",
+      "권한 기반 메타데이터 필터 적용"
+    ]},
+    { group: "5. 생성·구현", items: [
+      "시스템 프롬프트 및 출처 인용 규칙 작성",
+      "프롬프트 인젝션 방어 규칙 추가",
+      "API·UI 구현 및 참조 문서 노출",
+      "질의·응답 로그 저장"
+    ]},
+    { group: "6. 평가·운영", items: [
+      "정답 데이터셋 100건 이상 구축",
+      "Recall@k, 근거 충실도 측정",
+      "회귀 테스트 자동화",
+      "파일럿 배포 및 모니터링 대시보드",
+      "오답 로그 기반 주기적 개선 루프"
+    ]}
+  ];
+
+  const STORAGE_KEY = "rag-guide-checklist-v1";
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (e) { state = {}; }
+
+  const listEl = document.getElementById("checklist");
+  const allInputs = [];
+
+  CHECKLIST.forEach((group, gi) => {
+    const g = document.createElement("div");
+    g.className = "check-group";
+    const h = document.createElement("h3");
+    h.textContent = group.group;
+    g.appendChild(h);
+    group.items.forEach((text, ii) => {
+      const key = `${gi}-${ii}`;
+      const row = document.createElement("div");
+      row.className = "check-item" + (state[key] ? " done" : "");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.id = `chk-${key}`;
+      cb.checked = !!state[key];
+      const label = document.createElement("label");
+      label.htmlFor = cb.id;
+      label.textContent = text;
+      cb.addEventListener("change", () => {
+        state[key] = cb.checked;
+        row.classList.toggle("done", cb.checked);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateProgress();
+      });
+      allInputs.push(cb);
+      row.append(cb, label);
+      g.appendChild(row);
+    });
+    listEl.appendChild(g);
+  });
+
+  function updateProgress() {
+    const total = allInputs.length;
+    const done = allInputs.filter(c => c.checked).length;
+    document.getElementById("progressText").textContent = `${done} / ${total} 완료`;
+    document.getElementById("progressBar").style.width = total ? (done / total * 100) + "%" : "0%";
+  }
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    if (!confirm("체크리스트를 모두 초기화할까요?")) return;
+    state = {};
+    localStorage.removeItem(STORAGE_KEY);
+    allInputs.forEach(c => { c.checked = false; c.parentElement.classList.remove("done"); });
+    updateProgress();
+  });
+  updateProgress();
+
+  // ---------- Chunking simulator ----------
+  function splitChunks(text, size, overlap) {
+    const chunks = [];
+    // 1) Prefer structural split: articles (제N조) and blank lines
+    const units = text.split(/\n+|(?=제\d+조)/).map(s => s.trim()).filter(Boolean);
+    let buf = "";
+    for (const u of units) {
+      if (u.length > size) {
+        // long unit: fixed-size sliding window with overlap
+        if (buf) { chunks.push(buf); buf = ""; }
+        const step = Math.max(1, size - overlap);
+        for (let i = 0; i < u.length; i += step) {
+          chunks.push(u.slice(i, i + size));
+          if (i + size >= u.length) break;
+        }
+      } else if ((buf + " " + u).trim().length <= size) {
+        buf = (buf + " " + u).trim();
+      } else {
+        if (buf) chunks.push(buf);
+        buf = u;
+      }
+    }
+    if (buf) chunks.push(buf);
+    return chunks;
+  }
+
+  document.getElementById("runChunk").addEventListener("click", () => {
+    const text = document.getElementById("sourceText").value;
+    const size = Math.max(20, parseInt(document.getElementById("chunkSize").value, 10) || 80);
+    const overlap = Math.min(size - 1, Math.max(0, parseInt(document.getElementById("overlap").value, 10) || 0));
+    const chunks = splitChunks(text, size, overlap);
+    const out = document.getElementById("chunkResult");
+    out.innerHTML = "";
+    const summary = document.createElement("p");
+    summary.className = "eval-result";
+    summary.textContent = `총 ${chunks.length}개 청크 생성 (최대 ${size}자, 겹침 ${overlap}자 · 구조 우선 분할)`;
+    out.appendChild(summary);
+    chunks.forEach((c, i) => {
+      const div = document.createElement("div");
+      div.className = "chunk";
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = `chunk #${i + 1} · ${c.length}자`;
+      div.appendChild(meta);
+      div.appendChild(document.createTextNode(c));
+      out.appendChild(div);
+    });
+  });
+
+  // ---------- Active nav highlight ----------
+  const navLinks = document.querySelectorAll("#topnav a");
+  const sections = [...document.querySelectorAll("section[id]")];
+  window.addEventListener("scroll", () => {
+    let current = sections[0].id;
+    for (const s of sections) {
+      if (s.getBoundingClientRect().top <= 80) current = s.id;
+    }
+    navLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + current));
+  }, { passive: true });
+</script>
+</body>
+</html>
