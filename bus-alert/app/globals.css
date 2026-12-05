@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light dark;
+  --fg: #1c1c1e;
+  --muted: #6b6b70;
+  --accent: #0a7cff;
+  --card: #f4f5f7;
+  --warn: #b25000;
+  --err: #c0262d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #f2f2f4;
+    --muted: #9a9aa0;
+    --card: #1e1f23;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  color: var(--fg);
+  background: transparent;
+}
+
+.wrap {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 { font-size: 1.05rem; margin: 24px 0 8px; }
+.sub { color: var(--muted); margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 0.8rem; }
+.notice { background: var(--card); border-left: 3px solid var(--warn); padding: 8px 12px; border-radius: 6px; }
+.error { color: var(--err); }
+
+.arrivals, .times {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.arrivals li, .times li {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrivals li:first-child { border-left: 3px solid var(--accent); }
+
+code { font-size: 0.85em; }
